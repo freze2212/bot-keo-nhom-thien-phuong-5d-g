@@ -641,11 +641,15 @@ async def daily_schedule(client, group):
                 result_index = 10  # Tin thứ 11
                 result_label = "Tin HÒA (Tin thứ 11, index 10)"
 
-            await forward_slot(result_index, f"2. Đã gửi tin nhắn kết quả ({result_label})")
-
+            # Gửi ảnh kết quả TRƯỚC
             result_type, result_caption = build_result_payload(is_cai, is_win, is_tie)
             await send_result_image(group, result_type, result_caption)
-            print(f"3. Đã gửi ảnh kết quả từ thư mục images/: {result_type}")
+            print(f"2. Đã gửi ảnh kết quả từ thư mục images/: {result_type}")
+
+            await asyncio.sleep(5)
+
+            # Gửi tin nhắn kết quả SAU (Thắng = tin 9/index 8, Thua = tin 10/index 9, Hòa = tin 11/index 10)
+            await forward_slot(result_index, f"3. Đã gửi tin nhắn kết quả ({result_label})")
             await asyncio.sleep(10)
 
         # 3. Tin Nhắn Kết Thúc Phiên (4 tin 12, 13, 14, 15 -> index 11, 12, 13, 14)

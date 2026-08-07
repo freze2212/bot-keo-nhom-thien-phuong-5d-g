@@ -127,7 +127,7 @@ LOSE_PROBABILITY = 0.30  # 30%
 sent_slots = set()
 BEFORE_BET_ORDER = [0, 1, 2, 3, 4, 5]  # Index 0-5 (tin 1-6 mở đầu)
 RESULT_SEQUENCE_REPEAT = 1           # Hô 1 lệnh trong 1 round
-MIN_MESSAGES = 16                    # Tối thiểu 16 tin nhắn trong danh sách nguồn
+MIN_MESSAGES = 15                    # Tối thiểu 15 tin nhắn trong danh sách nguồn
 
 TZ = timezone(timedelta(hours=7))  # GMT+7 (Việt Nam)
 SCHEDULE_INTERVAL = 5
@@ -626,20 +626,20 @@ async def daily_schedule(client, group):
 
             await asyncio.sleep(15)
 
-            # b) Kết quả: Thắng -> gửi tin 10 (index 9), Thua -> gửi tin 11 (index 10), Hòa -> gửi tin 12 (index 11)
+            # b) Kết quả: Thắng -> gửi tin thứ 9 (index 8), Thua -> gửi tin thứ 10 (index 9), Hòa -> gửi tin thứ 11 (index 10)
             result = random.random()
             if result < 0.70:    # 70% Thắng
                 is_win, is_tie = True, False
-                result_index = 9   # Tin thứ 10
-                result_label = "Tin THẮNG (Tin thứ 10, index 9)"
+                result_index = 8   # Tin thứ 9
+                result_label = "Tin THẮNG (Tin thứ 9, index 8)"
             elif result < 0.95:  # 25% Thua
                 is_win, is_tie = False, False
-                result_index = 10  # Tin thứ 11
-                result_label = "Tin THUA (Tin thứ 11, index 10)"
+                result_index = 9   # Tin thứ 10
+                result_label = "Tin THUA (Tin thứ 10, index 9)"
             else:                # 5% Hòa
                 is_win, is_tie = False, True
-                result_index = 11  # Tin thứ 12
-                result_label = "Tin HÒA (Tin thứ 12, index 11)"
+                result_index = 10  # Tin thứ 11
+                result_label = "Tin HÒA (Tin thứ 11, index 10)"
 
             await forward_slot(result_index, f"2. Đã gửi tin nhắn kết quả ({result_label})")
 
@@ -648,9 +648,9 @@ async def daily_schedule(client, group):
             print(f"3. Đã gửi ảnh kết quả từ thư mục images/: {result_type}")
             await asyncio.sleep(10)
 
-        # 3. Tin Nhắn Kết Thúc Phiên (4 tin 13, 14, 15, 16 -> index 12, 13, 14, 15)
-        print("\n=== KẾT THÚC PHIÊN (GỬI 4 TIN KẾT THÚC: TIN 13-16, INDEX 12-15) ===")
-        ending_indices = [12, 13, 14, 15]
+        # 3. Tin Nhắn Kết Thúc Phiên (4 tin 12, 13, 14, 15 -> index 11, 12, 13, 14)
+        print("\n=== KẾT THÚC PHIÊN (GỬI 4 TIN KẾT THÚC: TIN 12-15, INDEX 11-14) ===")
+        ending_indices = [11, 12, 13, 14]
 
         for ending_index in ending_indices:
             await forward_slot(ending_index, f"Đã gửi tin nhắn kết thúc (Tin thứ {ending_index + 1}, index {ending_index})")

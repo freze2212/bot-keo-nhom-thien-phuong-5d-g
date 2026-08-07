@@ -125,9 +125,9 @@ WIN_PROBABILITY = 0.70  # 70%
 LOSE_PROBABILITY = 0.30  # 30%
 
 sent_slots = set()
-BEFORE_BET_ORDER = [0, 1, 2, 3, 4]  # Index 0-4 (tin 1-5)
+BEFORE_BET_ORDER = [0, 1, 2, 3, 4, 5]  # Index 0-5 (tin 1-6 mở đầu)
 RESULT_SEQUENCE_REPEAT = 1           # Hô 1 lệnh trong 1 round
-MIN_MESSAGES = 14                          # Tối thiểu 14 tin nhắn trong danh sách nguồn
+MIN_MESSAGES = 16                    # Tối thiểu 16 tin nhắn trong danh sách nguồn
 
 TZ = timezone(timedelta(hours=7))  # GMT+7 (Việt Nam)
 SCHEDULE_INTERVAL = 5
@@ -587,84 +587,71 @@ async def daily_schedule(client, group):
 
         async def forward_slot(index, label=None):
             if index >= len(messages_to_send):
-                raise IndexError(
-                    f"Thiếu tin nhắn cho slot index {index} "
-                    f"(chi co {len(messages_to_send)} tin nhan)"
+                print(
+                    f"[WARN] Thiếu tin nhắn cho slot index {index} (Tin thứ {index + 1}) - "
+                    f"hiện mới có {len(messages_to_send)} tin nhắn"
                 )
+                return
             await client.forward_messages(
                 group,
                 messages_to_send[index],
                 silent=True,
                 drop_author=True,
             )
-            print(label or f"Đã gửi tin nhắn thứ {index + 1}")
+            print(label or f"Đã gửi tin nhắn thứ {index + 1} (index {index})")
 
-        # 1. Gửi các tin nhắn mở đầu: Tin 1-5 (Index 0, 1, 2, 3, 4) gửi cách nhau 15s
-        opening_delays = [15, 15, 15, 15, 15]
+        # 1. Gửi các tin nhắn mở đầu: Tin 1-6 (Index 0, 1, 2, 3, 4, 5) gửi cách nhau 15s
+        opening_delays = [15, 15, 15, 15, 15, 15]
         
-        print("\n=== BẮT ĐẦU GỬI CÁC TIN NHẮN MỞ ĐẦU (TIN 1-5) ===")
+        print("\n=== BẮT ĐẦU GỬI CÁC TIN NHẮN MỞ ĐẦU (TIN 1-6, INDEX 0-5) ===")
         for i, index in enumerate(BEFORE_BET_ORDER):
             await forward_slot(index, f"Đã gửi tin nhắn mở đầu thứ {index + 1} (index {index})")
             sleep_time = opening_delays[i] if i < len(opening_delays) else 15
             await asyncio.sleep(sleep_time)
 
-        # 2. VÀO ROUND (Hô 1 lệnh: Random tin thứ 6 - Nhà Cái hoặc tin thứ 7 - Nhà Con)
-        print("\n=== BẮT ĐẦU VÀO ROUND (1 LỆNH) ===")
+        # 2. VÀO ROUND (Hô 1 lệnh duy nhất: Con hoặc Cái)
+        print("\n=== BẮT ĐẦU VÀO ROUND (HÔ 1 LỆNH) ===")
 
         for repeat_index in range(RESULT_SEQUENCE_REPEAT):
-            print(
-                f"--- Bắt đầu lượt {repeat_index + 1}/{RESULT_SEQUENCE_REPEAT} "
-                f"trong round ---"
-            )
+            print(f"--- Bắt đầu lượt hô lệnh ---")
 
-            # a) Lệnh Hô (Random chọn tin thứ 6 - index 5 [Nhà Cái] hoặc tin thứ 7 - index 6 [Nhà Con])
-            bet_index = random.choice([5, 6])
-            bet_msg = messages_to_send[bet_index]
-            
-            # Xác định cược CÁI hay CON
-            bet_text_content = getattr(bet_msg, 'text', None) or getattr(bet_msg, 'message', None) or ''
-            bet_side = detect_bet_side(bet_text_content)
-            if bet_side == 'cai':
-                is_cai = True
-            elif bet_side == 'con':
-                is_cai = False
-            else:
-                is_cai = (bet_index == 5)
+            # a) Lệnh Hô (Tin thứ 7 = index 6: Hô CÁI, Tin thứ 8 = index 7: Hô CON)
+            cai_index = 6
+            con_index = 7
 
-            await forward_slot(bet_index, f"1. Đã gửi tin nhắn hô cược (Tin thứ {bet_index + 1}, index {bet_index})")
-            await asyncio.sleep(45)
+            is_cai = random.choice([True, False])
+            bet_index = cai_index if is_cai else con_index
+            label_bet_side = "Tin thứ 7: Hô CÁI (index 6)" if is_cai else "Tin thứ 8: Hô CON (index 7)"
+            await forward_slot(bet_index, f"1. Đã gửi tin nhắn hô cược ({label_bet_side})")
 
-            # b) Ảnh Kết Quả
+            await asyncio.sleep(15)
+
+            # b) Kết quả: Thắng -> gửi tin 10 (index 9), Thua -> gửi tin 11 (index 10), Hòa -> gửi tin 12 (index 11)
             result = random.random()
-            if result < 0.8:  # 80% thắng
+            if result < 0.70:    # 70% Thắng
                 is_win, is_tie = True, False
-            elif result < 0.9:  # 10% thua
+                result_index = 9   # Tin thứ 10
+                result_label = "Tin THẮNG (Tin thứ 10, index 9)"
+            elif result < 0.95:  # 25% Thua
                 is_win, is_tie = False, False
-            else:  # 10% hòa
+                result_index = 10  # Tin thứ 11
+                result_label = "Tin THUA (Tin thứ 11, index 10)"
+            else:                # 5% Hòa
                 is_win, is_tie = False, True
+                result_index = 11  # Tin thứ 12
+                result_label = "Tin HÒA (Tin thứ 12, index 11)"
+
+            await forward_slot(result_index, f"2. Đã gửi tin nhắn kết quả ({result_label})")
 
             result_type, result_caption = build_result_payload(is_cai, is_win, is_tie)
             await send_result_image(group, result_type, result_caption)
-            print(f"2. Đã gửi ảnh kết quả loại: {result_type} (Lượt {repeat_index + 1})")
+            print(f"3. Đã gửi ảnh kết quả từ thư mục images/: {result_type}")
             await asyncio.sleep(10)
 
-            # c) Tin Nhắn Kết Quả (Thắng -> tin thứ 8/index 7; Thua -> tin thứ 9/index 8; Hòa -> tin thứ 14/index 13)
-            if is_win:
-                result_msg_index = 7  # Tin thứ 8
-                label_text = f"3. Đã gửi tin nhắn THẮNG (Tin thứ 8, index {result_msg_index})"
-            elif is_tie:
-                result_msg_index = 13  # Tin thứ 14
-                label_text = f"3. Đã gửi tin nhắn HÒA (Tin thứ 14, index {result_msg_index})"
-            else:
-                result_msg_index = 8  # Tin thứ 9
-                label_text = f"3. Đã gửi tin nhắn THUA (Tin thứ 9, index {result_msg_index})"
+        # 3. Tin Nhắn Kết Thúc Phiên (4 tin 13, 14, 15, 16 -> index 12, 13, 14, 15)
+        print("\n=== KẾT THÚC PHIÊN (GỬI 4 TIN KẾT THÚC: TIN 13-16, INDEX 12-15) ===")
+        ending_indices = [12, 13, 14, 15]
 
-            await forward_slot(result_msg_index, label_text)
-            await asyncio.sleep(10)
-
-        # 3. Tin Nhắn Kết Thúc Phiên (Forward lần lượt các tin thứ 10, 11, 12, 13 -> index 9, 10, 11, 12)
-        print("\n=== KẾT THÚC PHIÊN ===")
-        ending_indices = [9, 10, 11, 12]  # Tin thứ 10, 11, 12, 13
         for ending_index in ending_indices:
             await forward_slot(ending_index, f"Đã gửi tin nhắn kết thúc (Tin thứ {ending_index + 1}, index {ending_index})")
             await asyncio.sleep(10)
